@@ -1,0 +1,553 @@
+openapi: 3.0.3
+info:
+  title: Supplier Management API
+  description: API for managing suppliers, workflows, and approvals
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@alisa.com
+
+servers:
+  - url: http://localhost:8080/api
+    description: Development server
+
+components:
+  schemas:
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          example: "PT Setroom Indonesia"
+        nick_name:
+          type: string
+          example: "Setroom"
+        supplier_code:
+          type: string
+          example: "STRM51000002"
+        status:
+          type: string
+          enum: [draft, in_review, in_assessment, active, blocked]
+          example: "draft"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - name
+        - status
+
+    CreateSupplierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "PT Setroom Indonesia"
+        nick_name:
+          type: string
+          example: "Setroom"
+      required:
+        - name
+
+    SupplierListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
+        meta:
+          type: object
+          properties:
+            total:
+              type: integer
+            page:
+              type: integer
+            limit:
+              type: integer
+
+    SupplierAddress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        address_type:
+          type: string
+          enum: [head_office, branch_office]
+        address:
+          type: string
+        is_main:
+          type: boolean
+
+    SupplierContact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Albert Einstein"
+        job_position:
+          type: string
+          example: "CEO"
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        mobile:
+          type: string
+        is_main:
+          type: boolean
+
+    WorkflowStage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "review"
+        sla_hours:
+          type: integer
+          example: 72
+        stage_order:
+          type: integer
+
+    SupplierWorkflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        current_stage_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, approved, rejected, in_progress]
+        assigned_to:
+          type: string
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    BlockRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        supplier_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+paths:
+  /suppliers:
+    get:
+      summary: Get all suppliers
+      description: Retrieve paginated list of suppliers
+      tags:
+        - Suppliers
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, in_review, in_assessment, active, blocked]
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierListResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create new supplier
+      description: Create a new supplier with basic information
+      tags:
+        - Suppliers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupplierRequest'
+            examples:
+              setroom:
+                summary: PT Setroom Indonesia example
+                value:
+                  name: PT Setroom Indonesia
+                  nick_name: Setroom
+              subosuko:
+                summary: PT Subo Suko example
+                value:
+                  name: PT Subo Suko
+                  nick_name: Subosuko
+      responses:
+        '201':
+          description: Supplier created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Supplier'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /suppliers/{id}:
+    get:
+      summary: Get supplier by ID
+      description: Retrieve detailed information about a specific supplier
+      tags:
+        - Suppliers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Supplier'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      summary: Update supplier
+      description: Update supplier information
+      tags:
+        - Suppliers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupplierRequest'
+      responses:
+        '200':
+          description: Supplier updated successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    delete:
+      summary: Delete supplier
+      description: Soft delete a supplier
+      tags:
+        - Suppliers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Supplier deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /suppliers/{id}/submit-review:
+    post:
+      summary: Submit supplier for review
+      description: Start the review workflow for a supplier
+      tags:
+        - Workflows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Workflow started successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SupplierWorkflow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          description: Supplier already in review or invalid status
+
+  /suppliers/{id}/block:
+    post:
+      summary: Block supplier
+      description: Block a supplier with reason
+      tags:
+        - Block/Unblock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                created_by:
+                  type: string
+              required:
+                - reason
+                - created_by
+            examples:
+              quality_issue:
+                summary: Quality issue example
+                value:
+                  reason: "Repeated quality issues in delivered materials"
+                  created_by: "quality_team"
+      responses:
+        '200':
+          description: Supplier blocked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/BlockRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /suppliers/{id}/unblock:
+    post:
+      summary: Unblock supplier
+      description: Unblock a previously blocked supplier
+      tags:
+        - Block/Unblock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                created_by:
+                  type: string
+              required:
+                - reason
+                - created_by
+      responses:
+        '200':
+          description: Supplier unblocked successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workflows:
+    get:
+      summary: Get all workflows
+      description: Retrieve list of active workflows
+      tags:
+        - Workflows
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, in_progress]
+        - name: stage
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SupplierWorkflow'
+
+  /workflows/{id}/approve:
+    post:
+      summary: Approve workflow step
+      description: Approve current workflow stage and move to next
+      tags:
+        - Workflows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+                approved_by:
+                  type: string
+      responses:
+        '200':
+          description: Workflow approved successfully
+
+  /workflows/{id}/reject:
+    post:
+      summary: Reject workflow step
+      description: Reject current workflow stage
+      tags:
+        - Workflows
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+                rejected_by:
+                  type: string
+      responses:
+        '200':
+          description: Workflow rejected successfully
+
+tags:
+  - name: Suppliers
+    description: Supplier management operations
+  - name: Workflows
+    description: Workflow and approval management
+  - name: Block/Unblock
+    description: Supplier blocking and unblocking operations
