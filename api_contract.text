@@ -22,10 +22,10 @@ components:
           example: "550e8400-e29b-41d4-a716-446655440000"
         name:
           type: string
-          example: "PT Setroom Indonesia"
+          example: "PT Example"
         nick_name:
           type: string
-          example: "Setroom"
+          example: "Example"
         supplier_code:
           type: string
           example: "STRM51000002"
@@ -48,10 +48,10 @@ components:
       properties:
         name:
           type: string
-          example: "PT Setroom Indonesia"
+          example: "PT Example"
         nick_name:
           type: string
-          example: "Setroom"
+          example: "Example"
       required:
         - name
 
@@ -251,16 +251,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateSupplierRequest'
             examples:
-              setroom:
-                summary: PT Setroom Indonesia example
+              example:
+                summary: PT Example
                 value:
-                  name: PT Setroom Indonesia
-                  nick_name: Setroom
-              subosuko:
-                summary: PT Subo Suko example
-                value:
-                  name: PT Subo Suko
-                  nick_name: Subosuko
+                  name: PT Example
+                  nick_name: Example
+              
       responses:
         '201':
           description: Supplier created successfully
